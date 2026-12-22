@@ -558,6 +558,8 @@ class Panda:
       "heartbeat_disabled": bool(flags & self.HEALTH_FLAG_HEARTBEAT_DISABLED),
       "sound_output_level": a[19],
       "temperature": a[20] - 40.0,
+      "controls_allowed_lateral": a[21] & 1,
+      "controls_allowed_longitudinal": (a[21] >> 1) & 1,
     }
 
   @ensure_health_packet_version
@@ -687,8 +689,8 @@ class Panda:
   def inject_nmi(self):
     self._handle.controlWrite(Panda.REQUEST_OUT, 0xec, 0, 0, b'', expect_disconnect=True)
 
-  def inject_mpu_fault(self):
-    self._handle.controlWrite(Panda.REQUEST_OUT, 0xee, 0, 0, b'', expect_disconnect=True)
+  def inject_mpu_fault(self, lateral=False):
+    self._handle.controlWrite(Panda.REQUEST_OUT, 0xee, int(lateral), 0, b'', expect_disconnect=True)
 
   def inject_stack_overflow(self):
     self._handle.controlWrite(Panda.REQUEST_OUT, 0xf0, 0, 0, b'', expect_disconnect=True)
@@ -787,8 +789,8 @@ class Panda:
       ret.extend(dat)
     return bytes(ret)
 
-  def send_heartbeat(self, engaged=True):
-    self._handle.controlWrite(Panda.REQUEST_OUT, 0xf3, engaged, 0, b'')
+  def send_heartbeat(self, engaged=True, engaged_mads=False):
+    self._handle.controlWrite(Panda.REQUEST_OUT, 0xf3, engaged, engaged_mads, b'')
 
   # disable heartbeat checks for use outside of openpilot
   # sending a heartbeat will reenable the checks

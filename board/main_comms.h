@@ -57,6 +57,8 @@ static int get_health_pkt(void *dat) {
   float temperature_encoded = (CLAMP(dts_get_temperature(), -40.0f, 214.5f) + 40.0f) + 0.5f;
   health->temperature_pkt = (uint8_t)temperature_encoded;
 
+  health->controls_allowed_sp_pkt = (uint8_t)(((safety.controls_allowed || safety.controls_allowed_lateral) ? 1U : 0U) | (safety.controls_allowed ? 2U : 0U));
+
   return sizeof(*health);
 }
 
@@ -258,6 +260,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       if (!is_car_safety_mode(safety_setup.current_safety_mode)) {
         mpu_safety_open();
         safety_alternative_experience(req->param1);
+        safety_mads_alternative_experience();
         mpu_safety_close();
       }
       break;
@@ -298,9 +301,13 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
     case 0xec:
       SCB->ICSR = SCB_ICSR_NMIPENDSET_Msk;
       break;
-    // **** 0xee: write controls_allowed outside safety, for testing
+    // **** 0xee: write controls_allowed or controls_allowed_lateral outside safety, for testing
     case 0xee:
-      safety.controls_allowed = !safety.controls_allowed;
+      if (req->param1 == 1U) {
+        safety.controls_allowed_lateral = !safety.controls_allowed_lateral;
+      } else {
+        safety.controls_allowed = !safety.controls_allowed;
+      }
       break;
     // **** 0xf0: run the stack into its MPU guard, for testing
     case 0xf0:
@@ -388,6 +395,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
         heartbeat_disabled = false;
         mpu_safety_open();
         safety_heartbeat(req->param1 == 1U);
+        safety_heartbeat_mads(req->param2 == 1U);
         mpu_safety_close();
         break;
       }
